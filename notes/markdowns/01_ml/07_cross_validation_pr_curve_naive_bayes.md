@@ -210,6 +210,20 @@ P(Class) × P(Feature_1|Class) × P(Feature_2|Class) × ...
 → Choose class with highest posterior probability
 ```
 
+### The Zero-Probability Problem & Laplace Smoothing
+
+**Critical failure mode:** if a word (e.g. "cryptocurrency") never appeared in spam emails during training, `P("cryptocurrency" | Spam) = 0`. Since Naive Bayes multiplies all feature likelihoods together, this single zero **wipes out the entire product** — no matter how spammy every other word is, the whole prediction becomes zero.
+
+**Fix — Laplace (add-one) smoothing:**
+
+```
+P(word | class) = (count(word, class) + α) / (total_words_in_class + α · vocab_size)
+```
+
+Adding a small pseudo-count `α` (typically 1) to every word's count ensures no probability is ever exactly zero, even for unseen words. This is essentially a Bayesian prior — treating every word as if it appeared `α` extra times in every class before seeing any real data.
+
+**L5 insight:** this is a specific instance of a very general pattern — any time you multiply probabilities estimated from finite counts, unseen combinations get zero probability unless you smooth. The same idea appears in n-gram language models (smoothing unseen n-grams) and is conceptually related to why Bayesian priors matter in general — they prevent overconfident zero/one probabilities from insufficient data.
+
 ### Types
 
 | Type | Features | Use Case |
