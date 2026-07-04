@@ -121,6 +121,56 @@ This simplification comes from combining:
 - Using predicted class instead of probability inside loss
 - Confusing logit (`z`) with probability (`p`)
 
+## Decision Boundary
+
+Logistic regression predicts class 1 when `p > 0.5`, which (since sigmoid is monotonic) is equivalent to `z > 0`:
+
+```
+p > 0.5  ⟺  z = wx + b > 0
+```
+
+This means the decision boundary is exactly the **linear** hyperplane `wx + b = 0` — logistic regression is a linear classifier, even though its output probabilities are nonlinear (via sigmoid). This is why it fails on data that isn't linearly separable (e.g. XOR pattern) without manual feature engineering (polynomial features, interaction terms).
+
+---
+
+## Multi-Class Extension: Softmax Regression
+
+Binary logistic regression generalizes directly to `C` classes:
+
+```
+z = [z_1, z_2, ..., z_C]        # one linear score per class
+p = softmax(z)                  # p_i = e^(z_i) / Σ e^(z_j)
+```
+
+**Loss:** categorical cross-entropy — same "select the log-probability of the correct class" idea as binary cross-entropy:
+
+```
+Loss = -log(p_correct_class)
+```
+
+**Gradient:** the same beautiful simplification holds for the whole vector:
+
+```
+∂Loss/∂z = p - y     (y is one-hot)
+```
+
+**L5 insight:** binary logistic regression is just the `C=2` special case of softmax regression — sigmoid *is* softmax over two classes where one logit is fixed at 0. This is exactly the loss used for the output layer of essentially every classifier and every LLM's next-token prediction head.
+
+---
+
+## Regularization
+
+Same idea as linear regression — penalize large weights to reduce overfitting:
+
+```
+L2 (Ridge):  Loss = CrossEntropy + λ Σ w_i²
+L1 (Lasso):  Loss = CrossEntropy + λ Σ |w_i|
+```
+
+**Practical note:** `scikit-learn`'s `LogisticRegression` applies L2 regularization by default (`C` parameter is the *inverse* of `λ` — smaller `C` means stronger regularization).
+
+---
+
 ## 30-Second Explanation
 
-Logistic regression performs binary classification by modeling log-odds as a linear function of features and converting that score into probability through sigmoid. It learns parameters by minimizing cross-entropy loss, with the key gradient term simplifying to `p - y`.
+Logistic regression performs binary classification by modeling log-odds as a linear function of features and converting that score into probability through sigmoid. It learns parameters by minimizing cross-entropy loss, with the key gradient term simplifying to `p - y`. It produces a linear decision boundary and generalizes to multi-class problems via softmax regression, where the same `p - y` gradient holds for the full probability vector.

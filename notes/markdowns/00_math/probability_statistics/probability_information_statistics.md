@@ -26,6 +26,35 @@ Fair Die: P(1) = 1/6, P(2) = 1/6, ..., P(6) = 1/6
 
 A collection of probabilities over all outcomes is called a **Probability Distribution**.
 
+### Joint, Marginal & Independence
+
+**Joint probability** — both events happen together:
+```
+P(A, B) = P(A ∩ B)
+```
+
+**Marginal probability** — probability of one variable, summing out the other:
+```
+P(A) = Σ_b P(A, b)
+```
+
+**Independence** — knowing one tells you nothing about the other:
+```
+P(A, B) = P(A) · P(B)     ⟺     P(A|B) = P(A)
+```
+
+**Why this matters:** most ML models assume conditional independence to make computation tractable (e.g. Naive Bayes assumes features are independent given the class; autoregressive LLMs factor the joint probability of a sequence into a product of conditionals *without* assuming independence — see below).
+
+### Chain Rule of Probability
+
+Any joint distribution can be factored exactly, with no independence assumption:
+
+```
+P(x1, x2, ..., xn) = P(x1) · P(x2|x1) · P(x3|x1,x2) · ... · P(xn|x1,...,xn-1)
+```
+
+**This is precisely how autoregressive language models work** — each token's probability is conditioned on all previous tokens, and the model's job is to learn each factor `P(x_t | x_<t)`.
+
 ---
 
 ## 2. Information (Surprise)
@@ -271,6 +300,46 @@ Inference runs: Effect ↑ → Cause?
 
 ---
 
+## 8b. Maximum Likelihood Estimation (MLE)
+
+### Question
+
+Given observed data, what parameter values `θ` make that data **most probable**?
+
+```
+θ_MLE = argmax_θ  P(data | θ)
+```
+
+### Why We Use Log-Likelihood
+
+Multiplying many small probabilities underflows numerically, and products are harder to differentiate than sums. Since `log` is monotonic, maximizing the likelihood is equivalent to maximizing the **log-likelihood**:
+
+```
+θ_MLE = argmax_θ  Σ log P(x_i | θ)
+```
+
+### The Central Connection: MLE = Cross-Entropy Minimization
+
+For classification with a categorical label distribution, maximizing log-likelihood of the correct class is **identical** to minimizing cross-entropy loss:
+
+```
+argmax_θ  log P(y | x; θ)   ≡   argmin_θ  -log P(y | x; θ)   ≡   argmin_θ  CrossEntropy(y, ŷ)
+```
+
+**This is why every classifier (and every LLM) trains with cross-entropy loss** — it isn't an arbitrary choice, it's the direct consequence of doing maximum likelihood estimation under a categorical/multinomial distribution assumption.
+
+### Worked Example: Linear Regression as MLE
+
+Assume targets are generated as `y = f(x) + ε` where `ε ~ N(0, σ²)` (Gaussian noise). The likelihood of the data under this model, maximized via log-likelihood, reduces to minimizing squared error:
+
+```
+argmax_θ  log P(y | x; θ)  ≡  argmin_θ  Σ (y_i - f(x_i))²
+```
+
+**This is why mean squared error is the natural loss for regression** — it's MLE under a Gaussian noise assumption, exactly parallel to how cross-entropy is MLE under a categorical assumption.
+
+---
+
 ## 9. Expectation
 
 ### Question
@@ -314,6 +383,26 @@ StdDev = √Variance
 ```
 
 **Interpretation:** Typical deviation from the mean.
+
+---
+
+## 11b. Bias-Variance Tradeoff
+
+Decompose a model's expected prediction error into three parts:
+
+```
+Error = Bias² + Variance + Irreducible Noise
+```
+
+| Term | Meaning | Symptom |
+|---|---|---|
+| **Bias** | Error from wrong assumptions (model too simple) | Underfitting — high train and test error |
+| **Variance** | Error from sensitivity to the specific training set (model too complex) | Overfitting — low train error, high test error |
+| **Irreducible noise** | Inherent randomness in the data | Cannot be reduced by any model |
+
+**Why this matters:** every model-capacity decision (regularization strength, model size, number of features, tree depth) is a bias-variance tradeoff. High-capacity models (deep nets, unpruned trees) have low bias but high variance; simple models (linear regression, shallow trees) have high bias but low variance.
+
+**Connection to regularization:** L2 regularization deliberately introduces a small amount of bias to substantially reduce variance — this is why regularized models often generalize better despite technically fitting the training data slightly worse.
 
 ---
 
@@ -363,6 +452,18 @@ Correlation = Cov(X,Y) / (σx · σy)
 
 ---
 
+## 13b. Law of Large Numbers (LLN)
+
+As you average more independent samples of a random variable, the sample average converges to the true expected value:
+
+```
+(1/n) Σ X_i  →  E[X]     as n → ∞
+```
+
+**Why this matters in ML:** this is the theoretical justification for mini-batch gradient descent — the average gradient over a mini-batch is a noisy but unbiased estimate of the true gradient over the full dataset, and larger batches give lower-variance (more accurate) estimates. It's also why Monte Carlo estimation (used in RL, VAEs, sampling-based evaluation) works at all.
+
+---
+
 ## 14. Gaussian Distribution
 
 ### Question
@@ -371,7 +472,9 @@ Why do so many natural phenomena follow a bell curve?
 
 ### Answer
 
-Because many independent random factors combine together. This is explained by the **Central Limit Theorem**.
+Because many independent random factors combine together. This is explained by the **Central Limit Theorem (CLT)**: the sum (or average) of a large number of independent, identically distributed random variables approaches a Gaussian distribution, *regardless of the shape of the original distribution*.
+
+**Distinction from LLN:** the Law of Large Numbers says the sample average converges to a single number (the true mean). The CLT goes further — it describes the *shape* of the distribution of that average around the true mean (it's approximately Gaussian, with spread shrinking as `σ/√n`).
 
 ### Examples
 
@@ -407,6 +510,8 @@ Diffusion models (Gaussian noise), weight initialization, measurement errors, Ka
 | Concept | One-line |
 |---|---|
 | Probability | Belief before observing an outcome |
+| Joint / Marginal / Independence | Together / summed-out / knowing one tells nothing about the other |
+| Chain Rule of Probability | Exact factorization of a joint distribution — the math behind autoregressive LLMs |
 | Information | Surprise (`-log(P)`) |
 | Entropy | Average surprise |
 | Cross Entropy | Average surprise using model's predicted probabilities |
@@ -415,9 +520,35 @@ Diffusion models (Gaussian noise), weight initialization, measurement errors, Ka
 | Perplexity | Average number of equally likely choices the model considers |
 | Conditional Probability | Shrink the universe after observing evidence |
 | Bayes' Theorem | Reason backwards from observed effects to possible causes |
+| Maximum Likelihood Estimation | Choose parameters that make observed data most probable — the reason cross-entropy and MSE are used as losses |
 | Expectation | Weighted average |
 | Variance | Average squared deviation from the mean |
 | Standard Deviation | Typical deviation in original units |
+| Bias-Variance Tradeoff | Underfitting vs overfitting, formalized |
 | Covariance | Do two variables move together? |
 | Correlation | Normalized covariance (unitless, -1 to +1) |
+| Law of Large Numbers | Sample average converges to true mean — why mini-batches work |
+| Central Limit Theorem | Averages of many independent variables become Gaussian |
 | Gaussian | Distribution produced by many independent random effects |
+
+---
+
+## L5 Interview Q&A
+
+**Q: Derive why minimizing cross-entropy loss is equivalent to maximum likelihood estimation.**
+A: For a classification model, the likelihood of the correct label under the model is `P(y|x;θ)`. MLE maximizes `Σ log P(y_i|x_i;θ)`. Since we conventionally minimize losses, we take the negative: `-Σ log P(y_i|x_i;θ)`, which is exactly the cross-entropy loss summed over the dataset. They are the same objective, just framed as maximization vs. minimization.
+
+**Q: Why is mean squared error the "natural" loss for regression?**
+A: If you assume targets are generated as `y = f(x) + ε` with Gaussian noise `ε ~ N(0,σ²)`, then the log-likelihood of the data under this model is (up to constants) `-Σ(y_i - f(x_i))²`. Maximizing this log-likelihood is identical to minimizing squared error — MSE is MLE under a Gaussian noise assumption, exactly parallel to cross-entropy being MLE under a categorical assumption.
+
+**Q: How does the chain rule of probability relate to how GPT generates text?**
+A: GPT factors the joint probability of a full sequence as a product of conditionals: `P(x1,...,xn) = ∏ P(x_t | x_<t)`. This is the exact, assumption-free chain rule of probability — no independence is assumed. Training with next-token cross-entropy loss is directly training the model to approximate each conditional factor.
+
+**Q: Explain the bias-variance tradeoff using a concrete example from LLM fine-tuning.**
+A: A model that's under-trained or too heavily regularized (e.g. very low-rank LoRA, too few epochs) has high bias — it can't capture the target task's patterns, hurting both train and validation performance. A model fine-tuned too long or with too much capacity has high variance — it memorizes training examples and generalizes poorly to new prompts. Early stopping and adapter rank are direct levers on this tradeoff.
+
+**Q: Why does mini-batch gradient descent work despite each batch's gradient being an approximation?**
+A: By the Law of Large Numbers, the average gradient over a mini-batch is an unbiased estimator of the true full-dataset gradient, and by the Central Limit Theorem, its distribution around the true gradient is approximately Gaussian with variance shrinking as batch size grows — so on average, and over many steps, the noisy updates still track the true descent direction.
+
+**Q: What's the practical difference between mutual information being zero and two variables being uncorrelated?**
+A: Zero correlation only rules out a *linear* relationship — two variables can be strongly, deterministically related in a nonlinear way (e.g. `Y = X²` for `X` symmetric around 0) and still have zero correlation. Zero mutual information is much stronger — it means the variables are fully statistically independent, with no relationship of any kind, linear or otherwise.

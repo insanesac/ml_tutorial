@@ -111,6 +111,66 @@ Engineering weakness you spotted:
 - Forgetting reassignment after centroid move
 - Hardcoding cluster count without validation
 
+## K-Means++ Initialization
+
+Random initialization can produce poor starting centroids (e.g. two centroids landing in the same cluster), leading to bad local optima. **K-Means++** fixes this:
+
+```
+1. Pick first centroid uniformly at random from the data.
+2. For each remaining centroid:
+   - Compute distance from every point to its nearest already-chosen centroid.
+   - Pick the next centroid with probability proportional to (distance)² — 
+     farther points are more likely to be chosen.
+3. Run standard K-Means from these centroids.
+```
+
+**Why this works:** it spreads initial centroids out across the data instead of letting them cluster together, dramatically reducing the chance of converging to a bad local minimum. This is the default initialization in `scikit-learn`'s `KMeans`.
+
+---
+
+## Convergence Guarantee
+
+K-Means is guaranteed to converge (WCSS never increases at any step) because both steps individually minimize WCSS:
+
+- **Assignment step:** reassigning each point to its nearest centroid can only decrease or maintain WCSS
+- **Update step:** the mean is the exact minimizer of squared distance, so recomputing centroids can only decrease or maintain WCSS
+
+**Caveat:** it converges to a **local** minimum, not necessarily the global one — this is exactly why initialization (K-Means++) and multiple random restarts (`n_init` in scikit-learn) matter.
+
+---
+
+## Relationship to Gaussian Mixture Models (GMM) / EM
+
+K-Means is a special, simplified case of the **Expectation-Maximization (EM)** algorithm applied to a Gaussian Mixture Model:
+
+| | K-Means | GMM (via EM) |
+|---|---|---|
+| Assignment | Hard (each point belongs to exactly one cluster) | Soft (each point has a probability of belonging to each cluster) |
+| Cluster shape | Assumes spherical, equal-variance clusters | Can model elliptical clusters with different covariances |
+| E-step equivalent | Assign to nearest centroid | Compute posterior probability of each cluster given the point |
+| M-step equivalent | Recompute centroid as mean | Recompute mean, covariance, and mixture weight for each Gaussian |
+
+**L5 insight:** K-Means emerges from EM/GMM in the limit where each Gaussian's covariance shrinks to zero — assignments become "hard" (0 or 1) instead of soft probabilities. If asked "what does K-Means assume that GMM doesn't," the answer is: equal-variance, spherical clusters.
+
+---
+
+## Choosing K: Beyond the Elbow Method
+
+The elbow method (WCSS vs K) is intuitive but subjective — "elbow" location is often ambiguous. A more principled alternative:
+
+**Silhouette Score** measures how similar a point is to its own cluster vs other clusters:
+
+```
+s(i) = (b(i) - a(i)) / max(a(i), b(i))
+
+a(i) = average distance to points in the same cluster
+b(i) = average distance to points in the nearest other cluster
+```
+
+Ranges from -1 to 1; higher is better. Unlike the elbow method, it gives a single quantitative score per K, making comparison across K values more objective.
+
+---
+
 ## 30-Second Explanation
 
-K-Means is an unsupervised clustering algorithm that alternates between assigning points to their nearest centroid and updating centroids to the mean of assigned points. It minimizes within-cluster squared distance (WCSS) through iterative assignment-update steps until convergence.
+K-Means is an unsupervised clustering algorithm that alternates between assigning points to their nearest centroid and updating centroids to the mean of assigned points. It minimizes within-cluster squared distance (WCSS) through iterative assignment-update steps, guaranteed to converge to a local minimum. K-Means++ initialization and multiple restarts mitigate the local-optima problem, and K-Means can be understood as a hard-assignment special case of EM applied to a Gaussian Mixture Model with equal-variance spherical clusters.

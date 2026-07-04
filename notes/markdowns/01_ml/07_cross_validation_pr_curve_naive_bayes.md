@@ -52,6 +52,31 @@ Much more stable than a single split.
 
 Training a modern LLM already requires enormous compute. Repeating training K times is generally infeasible.
 
+### Stratified K-Fold
+
+Plain K-Fold can accidentally create folds with wildly different class distributions, especially with imbalanced data. **Stratified K-Fold** preserves the original class ratio in every fold:
+
+```
+Original: 90% Class A, 10% Class B
+Every fold: ~90% Class A, ~10% Class B
+```
+
+**Always use stratified splitting for classification with imbalanced classes** — otherwise a fold could end up with zero examples of the minority class.
+
+### Time Series: Never Use Standard K-Fold
+
+Standard K-Fold shuffles data randomly, which leaks future information into training when data has a temporal order (e.g. stock prices, user behavior over time).
+
+**Fix — walk-forward / time-series split:**
+
+```
+Fold 1: Train [1..10]        Validate [11..15]
+Fold 2: Train [1..15]        Validate [16..20]
+Fold 3: Train [1..20]        Validate [21..25]
+```
+
+Training data always precedes validation data in time — never validate on the past using data from the future.
+
 ---
 
 ## 2. Precision-Recall Curve
@@ -108,11 +133,37 @@ High Recall → Few False Negatives
 
 Each classification threshold produces a (Precision, Recall) pair. Plotting these produces the PR Curve. **Larger area under the curve = better classifier.**
 
+### F1 Score — Balancing Precision and Recall
+
+A single number combining both, using the harmonic mean (not arithmetic mean):
+
+```
+F1 = 2 · (Precision · Recall) / (Precision + Recall)
+```
+
+**Why harmonic mean, not average?** The harmonic mean punishes extreme imbalance between precision and recall much more than the arithmetic mean does — a model with `Precision=1.0, Recall=0.01` gets an arithmetic mean of `0.5` (looks decent) but an F1 of `~0.02` (correctly reflects how useless it is).
+
+**F-beta generalization:** `F_β` weights recall `β` times as much as precision — use `F2` when missing a positive is worse than a false alarm (e.g. cancer screening), `F0.5` when false alarms are more costly.
+
+### ROC Curve & AUC
+
+Plots **True Positive Rate** (= Recall) vs **False Positive Rate** across thresholds:
+
+```
+TPR = TP / (TP + FN)     — same as Recall
+FPR = FP / (FP + TN)
+```
+
+**AUC (Area Under the Curve):** probability that the model ranks a random positive example higher than a random negative example. `AUC = 0.5` is random guessing; `AUC = 1.0` is perfect ranking.
+
 ### PR vs ROC
 
 | | ROC Curve | PR Curve |
 |---|---|---|
 | Best for | Balanced datasets | Imbalanced datasets |
+| Behavior on imbalance | Can look deceptively good — FPR denominator (TN) is huge, so it stays low even with many false positives | More sensitive — precision denominator only counts predicted positives, exposing the false-positive problem directly |
+
+**L5 insight:** on a 99%-negative dataset, a poor classifier can still show a good-looking ROC curve because the huge number of true negatives makes FPR look small — this is exactly why PR curves are preferred for imbalanced problems like fraud detection or rare disease screening.
 
 ---
 

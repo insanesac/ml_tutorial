@@ -154,6 +154,77 @@ Linear regression can show both, depending on features, regularization, and data
 - Mixing MSE and RMSE
 - Using vector bias when scalar bias is intended
 
+## Closed-Form Solution: The Normal Equation
+
+Gradient descent isn't the only way to solve linear regression — for MSE, there's an exact closed-form solution:
+
+```
+w = (XᵀX)⁻¹ Xᵀy
+```
+
+**Derivation intuition:** MSE is convex in `w`, so its minimum is where the gradient is exactly zero. Setting `∇L = 0` and solving for `w` algebraically gives this formula directly.
+
+**When to use which:**
+
+| Method | Cost | Use when |
+|---|---|---|
+| Normal equation | `O(D³)` (matrix inversion) + `O(ND²)` | Small `D` (few hundred features), exact answer wanted |
+| Gradient descent | `O(NDE)` per full run | Large `D` or large `N`, or `XᵀX` is singular/ill-conditioned |
+
+**L5 insight:** the normal equation becomes impractical once `D` grows large because `O(D³)` matrix inversion dominates — this is exactly why every large-scale ML system (and every neural network) uses gradient-based optimization instead of solving for the closed form.
+
+---
+
+## Regularization: Ridge & Lasso
+
+Plain linear regression can overfit, especially with many correlated features. Add a penalty term to the loss:
+
+```
+Ridge (L2):  Loss = MSE + λ Σ w_i²
+Lasso (L1):  Loss = MSE + λ Σ |w_i|
+```
+
+| | Ridge (L2) | Lasso (L1) |
+|---|---|---|
+| Effect on weights | Shrinks toward zero | Can force weights to exactly zero |
+| Feature selection | No | Yes (implicit) |
+| Handles multicollinearity | Yes, shrinks correlated weights together | Arbitrarily picks one of a correlated group |
+| Closed-form solution | Yes: `w = (XᵀX + λI)⁻¹ Xᵀy` | No — requires iterative solvers (coordinate descent) |
+
+**Why does adding `λI` help numerically?** If `XᵀX` is singular or ill-conditioned (common with correlated features), it can't be inverted reliably. Adding `λI` guarantees the matrix is invertible and well-conditioned — this is literally why Ridge regression is also called "regularized least squares."
+
+**Elastic Net** combines both: `λ1 Σ|w_i| + λ2 Σw_i²` — gets Lasso's sparsity with Ridge's stability on correlated features.
+
+---
+
+## Assumptions of Linear Regression
+
+L5 interviewers often probe whether you know *when linear regression is the wrong tool*:
+
+| Assumption | What breaks if violated |
+|---|---|
+| **Linearity** | Relationship between X and y isn't actually linear → systematic prediction bias |
+| **Homoscedasticity** | Constant error variance across all X values; violated → unreliable confidence intervals, though point predictions from OLS remain unbiased |
+| **No multicollinearity** | Correlated features → unstable, high-variance coefficient estimates (fixed by Ridge) |
+| **Independence of errors** | Violated in time series/sequential data → standard errors are wrong |
+| **Normally distributed errors** | Needed for valid hypothesis tests/confidence intervals, not for point predictions |
+
+---
+
+## R² — Goodness of Fit
+
+```
+R² = 1 - (SS_residual / SS_total)
+```
+
+- `R² = 1` → model explains all variance
+- `R² = 0` → model is no better than predicting the mean
+- `R²` can go negative on a test set if the model is worse than the mean baseline
+
+**Caveat:** `R²` always increases (or stays the same) when you add more features, even useless ones — use **adjusted R²** or cross-validation to compare models fairly.
+
+---
+
 ## 30-Second Explanation
 
-Linear regression predicts continuous values by fitting a weighted linear relationship between input features and target values. It learns `w` and `b` by minimizing mean squared error using gradient descent, where gradients tell us how to change parameters to reduce loss.
+Linear regression predicts continuous values by fitting a weighted linear relationship between input features and target values. It learns `w` and `b` by minimizing mean squared error, either via the closed-form normal equation for small feature sets or gradient descent for large-scale problems. Ridge/Lasso regularization control overfitting and multicollinearity by penalizing large weights.

@@ -259,3 +259,33 @@ This idea eventually led to Transformers.
 - **GRU:** Simpler, faster version of LSTM with fewer parameters.
 - **Seq2Seq:** Encoder-decoder architecture for sequence generation. Limited by a single context vector.
 - **Attention:** Allows the decoder to dynamically retrieve information from any encoder hidden state. Eliminates the context bottleneck and lays the foundation for Transformers.
+
+---
+
+## Teacher Forcing & Exposure Bias
+
+### Training vs Inference Mismatch
+
+During training, Seq2Seq/RNN decoders are fed the **ground-truth** previous token as input at each step, regardless of what the model itself predicted — this is called **teacher forcing**:
+
+```
+Training:   decoder input at step t = true token (t-1)
+Inference:  decoder input at step t = model's own predicted token (t-1)
+```
+
+**Why teacher forcing is used:** without it, an early wrong prediction would cascade — the model would train on its own increasingly garbage inputs, making learning far slower and less stable.
+
+**The problem — exposure bias:** the model never sees its own mistakes during training, so it's poorly calibrated for the compounding errors that happen at inference time, where it *must* condition on its own (possibly wrong) previous outputs.
+
+**Mitigations:** scheduled sampling (gradually mix in model predictions during training), beam search at inference (see `04_cheat_sheets` / `02_llm/26_Beam Search.md`).
+
+---
+
+## Sequential vs Parallel: The Complexity Story
+
+| Architecture | Training parallelism | Per-step complexity | Path length for long-range dependency |
+|---|---|---|---|
+| RNN / LSTM / GRU | None — must process step by step | O(1) per step | O(n) — gradient must flow through every intermediate step |
+| Attention / Transformer | Full — all positions computed simultaneously | O(n²) per layer (all pairs) | O(1) — any two positions connect directly |
+
+**L5 insight:** this table is the entire reason Transformers replaced RNNs. Trading `O(n)` sequential steps for `O(n²)` parallel computation is a clear win on modern GPUs/TPUs, which are built for parallel work, not sequential dependency chains. The O(1) path length also directly fixes the vanishing-gradient-over-long-sequences problem that plagued RNNs.

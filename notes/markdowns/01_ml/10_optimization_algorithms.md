@@ -226,15 +226,106 @@ w = w - lr * m / (sqrt(v) + eps)
 
 ---
 
+## 6. AdamW — Decoupled Weight Decay
+
+### Problem with Adam + L2 Regularization
+
+Standard weight decay adds `λw` to the gradient before Adam's adaptive scaling divides by `√v`. This means weight decay itself gets scaled adaptively — inconsistent and weakens regularization for parameters with large gradients.
+
+### Fix
+
+Apply weight decay **directly to the weights**, decoupled from the adaptive gradient update:
+
+```python
+# Adam + L2 (coupled, suboptimal)
+gradient = gradient + weight_decay * w
+m = beta1 * m + (1 - beta1) * gradient
+v = beta2 * v + (1 - beta2) * gradient**2
+w = w - lr * m / (sqrt(v) + eps)
+
+# AdamW (decoupled, correct)
+m = beta1 * m + (1 - beta1) * gradient
+v = beta2 * v + (1 - beta2) * gradient**2
+w = w - lr * (m / (sqrt(v) + eps) + weight_decay * w)
+```
+
+**L5 insight:** AdamW is the default optimizer for virtually all modern LLM pretraining (GPT, LLaMA, etc.) precisely because of this fix.
+
+---
+
+## Learning Rate Schedules
+
+A fixed learning rate is rarely optimal across an entire training run.
+
+| Schedule | Shape | Why |
+|---|---|---|
+| **Warmup** | Linear ramp from ~0 to peak LR over first N steps | Adam's variance estimates (`v`) are unreliable early on; warmup prevents large, unstable updates before statistics stabilize |
+| **Cosine decay** | Smooth cosine curve down to near-zero | Standard for LLM pretraining; avoids the sharp discontinuities of step decay |
+| **Linear decay** | Straight line down to zero | Simple, used in some fine-tuning recipes |
+| **Step decay** | Drop LR by a factor every K epochs | Common in classical CV training |
+
+**Typical LLM recipe:** linear warmup (e.g. 2000 steps) → cosine decay to ~10% of peak LR over the rest of training.
+
+---
+
+## Gradient Clipping
+
+Large or noisy gradients (deep nets, long sequences, early training) can destabilize updates.
+
+```python
+# By value — clips each element independently, can distort direction
+grad = np.clip(grad, -clip_val, clip_val)
+
+# By global norm — preserves gradient direction, standard in practice
+norm = np.linalg.norm(grad)
+if norm > max_norm:
+    grad = grad * (max_norm / norm)
+```
+
+**L5 insight:** global-norm clipping (commonly `max_norm ≈ 1.0`) is standard in Transformer training because it rescales the whole update vector without distorting its direction — value clipping can.
+
+---
+
+## Vanishing & Exploding Gradients
+
+### Root Cause
+
+Backprop through `L` layers multiplies `L` local derivatives (chain rule):
+
+```
+∂Loss/∂x ≈ ∏ (∂h_i/∂h_{i-1})
+```
+
+- Each factor `< 1` → product → 0 (vanishing) — early layers stop learning
+- Each factor `> 1` → product → ∞ (exploding) — updates blow up, loss becomes NaN
+
+### Mitigations
+
+| Technique | Mechanism |
+|---|---|
+| Residual connections | `x + f(x)` gives a gradient path of exactly 1 around `f`, bypassing vanishing/exploding entirely |
+| LayerNorm / RMSNorm | Keeps activation scale stable across depth so local derivatives stay near 1 |
+| Proper init (Xavier/He) | Keeps activation variance constant layer to layer at initialization |
+| Gradient clipping | Caps the symptom directly, doesn't fix the cause |
+| Gated units (LSTM/GRU) | Additive, learnable gradient highways (predecessor to residual connections) |
+
+**L5 insight:** residual connections are the single biggest enabler of very deep networks — they're why 96+ layer Transformers train stably at all. LayerNorm/RMSNorm and residual connections together are what make Transformer training tractable without careful per-layer learning rate tuning.
+
+---
+
 ## Summary
 
-| Optimizer | Solves |
+| Optimizer / Technique | Solves |
 |---|---|
 | Batch GD | Accurate gradients |
 | SGD | Faster updates |
 | Mini-Batch GD | Balances speed and stability |
 | Momentum | Reduces optimization oscillation using gradient history |
 | Adam | Adds adaptive learning rates for every parameter |
+| AdamW | Fixes weight decay interaction with adaptive scaling |
+| LR warmup + decay | Stabilizes early training, fine-tunes convergence late |
+| Gradient clipping | Prevents single-step instability from large gradients |
+| Residual + LayerNorm | Solves vanishing/exploding gradients structurally |
 
 ---
 
@@ -254,3 +345,17 @@ w = w - lr * m / (sqrt(v) + eps)
 - Uses the first moment for direction
 - Uses the second moment for scaling the update
 - Handles parameters with different gradient magnitudes much better than SGD or Momentum
+
+**Why AdamW over Adam for LLMs?**
+- Decouples weight decay from the adaptive gradient scaling
+- Produces more consistent, effective regularization
+- Default choice for GPT/LLaMA-style pretraining
+
+**Why does every LLM use LR warmup?**
+- Adam's second-moment estimate `v` is unreliable in the first few steps
+- Without warmup, this causes unstable, oversized early updates
+- Warmup lets `v` stabilize before applying the full learning rate
+
+**Why do residual connections matter more than any single optimizer trick?**
+- They provide a direct, unattenuated gradient path regardless of depth
+- No amount of gradient clipping or optimizer tuning fixes a fundamentally vanishing signal — the architecture has to provide the shortcut

@@ -295,6 +295,34 @@ PCA removes low-variance components, but low-variance features may still be high
 
 ---
 
+## Feature Importance Methods
+
+Three different ways to answer "which features matter?", each with different biases:
+
+| Method | How it's computed | Bias/Caveat |
+|---|---|---|
+| **Split count / weight** | How often a feature is used to split | Biased toward high-cardinality features (more possible split points) |
+| **Gain** | Average improvement in loss when a feature is used to split | Standard default in XGBoost; still favors features that happen to be used near the root |
+| **Permutation importance** | Shuffle one feature's values, measure how much performance drops | Model-agnostic, more reliable, but expensive (requires re-scoring the model per feature) |
+| **SHAP values** | Game-theoretic attribution of each feature's contribution to each individual prediction | Most rigorous and consistent, but computationally expensive |
+
+**L5 insight:** if asked "why might feature importance be misleading," the answer is usually about correlated features — if two features are highly correlated, split-based importance arbitrarily favors whichever one the tree happened to pick first, understating the other's true importance.
+
+---
+
+## XGBoost vs LightGBM vs CatBoost
+
+| | XGBoost | LightGBM | CatBoost |
+|---|---|---|---|
+| Tree growth | Level-wise (all nodes at a depth split together) | Leaf-wise (splits the leaf with highest loss reduction) | Symmetric/oblivious trees |
+| Speed on large data | Good | Faster (histogram-based binning) | Good |
+| Categorical features | Requires manual encoding | Native support, some optimization | Best native categorical handling (ordered target encoding) |
+| Overfitting risk | Lower (level-wise is more conservative) | Higher on small datasets (leaf-wise can overfit) | Lower, built-in regularization for categoricals |
+
+**When to reach for which:** LightGBM for very large tabular datasets where training speed matters; CatBoost when you have many high-cardinality categorical features; XGBoost as the safe, well-understood default.
+
+---
+
 ## Key Interview Takeaways
 
 | Algorithm | Key Concept | Strength | Weakness |
@@ -303,3 +331,16 @@ PCA removes low-variance components, but low-variance features may still be high
 | Random Forest | Bootstrap + random features + voting | Low variance, robust | Less interpretable, slower |
 | XGBoost | Sequential residual/gradient boosting | Highest accuracy, regularized | Sequential, more tuning |
 | PCA | Eigenvectors of covariance matrix | Dimensionality reduction | Unsupervised, loses interpretability |
+
+---
+
+## L5 Interview Q&A
+
+**Q: Why does Random Forest reduce variance but not bias, while boosting reduces bias?**
+A: Random Forest averages many independent, high-variance trees — averaging independent noisy estimators reduces variance (by the Law of Large Numbers) but doesn't fix any systematic bias shared by all trees. Boosting instead sequentially fits new trees to the *residual errors* of the current ensemble, directly attacking whatever the model is systematically getting wrong — reducing bias at the risk of increasing variance if run too long (overfitting).
+
+**Q: Why is PCA sensitive to feature scaling but decision trees aren't?**
+A: PCA finds directions of maximum variance — if one feature has a much larger numeric range, it will dominate the variance calculation regardless of its actual importance, so features must be standardized first. Decision trees split on `feature < threshold`, and any monotonic rescaling preserves the ordering of values, so the resulting splits (and the tree) are identical regardless of scale.
+
+**Q: When would you choose XGBoost over a neural network for a tabular dataset?**
+A: For most tabular/structured data (not images, text, or audio), gradient-boosted trees still outperform neural networks in practice and require far less hyperparameter tuning, less data, and less compute. Neural networks tend to win when there's a lot of data, unstructured inputs, or the ability to leverage transfer learning — none of which is typical for tabular business data.
