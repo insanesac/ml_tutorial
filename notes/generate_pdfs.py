@@ -6,6 +6,7 @@ import markdown
 from weasyprint import HTML
 
 NOTES_DIR = os.path.dirname(os.path.abspath(__file__))
+MARKDOWN_DIR = os.path.join(NOTES_DIR, "markdowns")
 
 CSS = """
 @page {
@@ -186,7 +187,7 @@ def generate_folder_pdf(folder_path, folder_name):
 
 def main():
     subdirs = sorted(
-        d for d in glob.glob(os.path.join(NOTES_DIR, "*"))
+        d for d in glob.glob(os.path.join(MARKDOWN_DIR, "*"))
         if os.path.isdir(d) and not d.endswith("__pycache__")
     )
 

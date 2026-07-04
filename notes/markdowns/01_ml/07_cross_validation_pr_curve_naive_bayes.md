@@ -256,6 +256,8 @@ Although calculated probabilities may be inaccurate, the **correct class often s
 |---|---|---|
 | Precision | TP / (TP + FP) | Of predicted positives, how many were correct? |
 | Recall | TP / (TP + FN) | Of actual positives, how many were found? |
+| F1 | 2·P·R / (P+R) | Harmonic mean — punishes imbalance between precision and recall |
+| ROC-AUC | Area under TPR vs FPR curve | Probability of ranking a random positive above a random negative |
 
 ## Classical ML Summary
 
@@ -265,6 +267,6 @@ Although calculated probabilities may be inaccurate, the **correct class often s
 | Random Forest | Ensemble of independent trees using bagging |
 | XGBoost | Sequential boosting using residual correction |
 | PCA | Dimensionality reduction through maximum variance |
-| Cross Validation | Reliable evaluation using multiple train-validation splits |
-| PR Curve | Evaluation metric for imbalanced classification |
-| Naive Bayes | Probabilistic classifier using Bayes' Theorem |
+| Cross Validation | Reliable evaluation using multiple train-validation splits; stratify for imbalance, never shuffle for time series |
+| PR Curve / F1 / ROC-AUC | Evaluation metrics for imbalanced classification |
+| Naive Bayes | Probabilistic classifier using Bayes' Theorem; requires Laplace smoothing to avoid zero-probability collapse |
