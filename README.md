@@ -1,9 +1,8 @@
-# ML & LLM Interview Prep
+# Machine Learning & LLM Engineering
 
-A structured preparation repository for **Google L5 ML/LLM Engineering** interviews.
-Covers core ML algorithms, LLM/Transformer internals, and ML system design.
+A practical collection of from-scratch ML algorithms, Transformer components and AI system-design notes, originally assembled for senior ML/LLM interview preparation.
 
-Every code file is self-contained, heavily commented, and runnable with minimal dependencies (`numpy` for ML, `torch` for LLM/Transformer implementations).
+Start with [NumPy ML algorithms](code/00_ml/), [NumPy LLM internals](code/01_llm_numpy/) or [PyTorch model components](code/02_llm_torch/). The [engineering roadmap](AI_ENGINEER_ROADMAP.md) organizes the study path. Examples are intended to be self-contained; see dependencies and run commands below.
 
 ---
 
